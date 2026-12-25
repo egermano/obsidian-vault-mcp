@@ -5,22 +5,22 @@ from fastmcp.exceptions import ToolError
 
 from obsidian_vault_mcp.config import repo_id
 
-PIPELINE = "---\ntags: [obg]\ndate: 2026-01-02\n---\n# Pipeline\nVídeo sobre MCP\nfim\n"
+PIPELINE = "---\ntags: [web]\ndate: 2026-01-02\n---\n# Pipeline\nVideo about MCP\nend\n"
 
 
 @pytest.fixture
 def vault(remote, configure):
     vault = remote("vault").commit(
         {
-            "Projetos/OBG/Pipeline.md": PIPELINE,
-            "Projetos/A/README.md": "read A\n",
-            "Projetos/B/README.md": "read B\n",
-            "Áreas/Reflexão nº 1.md": "MCP e mcp\nAÇÃO\nmais mcp\n",
-            "broken.md": "---\na: [\n---\nquebrado\n",
-            "long.md": "x " * 500 + "agulha" + " y" * 500 + "\n",
+            "Projects/Website/Pipeline.md": PIPELINE,
+            "Projects/A/README.md": "read A\n",
+            "Projects/B/README.md": "read B\n",
+            "Café/Résumé nº 1.md": "MCP and mcp\nÉCLAIR\nmore mcp\n",
+            "broken.md": "---\na: [\n---\nunparsed\n",
+            "long.md": "x " * 500 + "needle" + " y" * 500 + "\n",
             "image.png": b"\x89PNG\0\0mcp",
             ".obsidian/plugin.js": "mcp\n",
-            "dash.md": "use --force aqui\n",
+            "dash.md": "use --force here\n",
         }
     )
     configure(vault)
@@ -44,49 +44,49 @@ async def test_grep_returns_metadata_and_snippets(vault, client):
     assert result["total_files"] == 2
     assert result["truncated"] is False
     # Most matches first; .obsidian and binaries are left out.
-    assert paths(result) == ["Áreas/Reflexão nº 1.md", "Projetos/OBG/Pipeline.md"]
+    assert paths(result) == ["Café/Résumé nº 1.md", "Projects/Website/Pipeline.md"]
     assert result["files"][1] == {
         "repo": repo_id(str(vault.path)),
-        "path": "Projetos/OBG/Pipeline.md",
+        "path": "Projects/Website/Pipeline.md",
         "name": "Pipeline",
-        "frontmatter": {"tags": ["obg"], "date": "2026-01-02"},
+        "frontmatter": {"tags": ["web"], "date": "2026-01-02"},
         "size_bytes": len(PIPELINE.encode()),
         "match_count": 1,
-        "snippets": [{"line": 6, "text": "Vídeo sobre MCP"}],
+        "snippets": [{"line": 6, "text": "Video about MCP"}],
     }
 
 
 async def test_every_grep_path_opens_with_get(vault, client):
-    for pattern in ("mcp", "read", "agulha"):
+    for pattern in ("mcp", "read", "needle"):
         for path in paths(await grep(client, pattern)):
             assert await get(client, path) == (vault.path / path).read_text()
 
 
 async def test_grep_options(vault, client):
-    assert paths(await grep(client, "ação")) == ["Áreas/Reflexão nº 1.md"]
-    assert paths(await grep(client, "ação", case_sensitive=True)) == []
+    assert paths(await grep(client, "éclair")) == ["Café/Résumé nº 1.md"]
+    assert paths(await grep(client, "éclair", case_sensitive=True)) == []
     assert paths(await grep(client, "V.deo|force", regex=True)) == [
-        "Projetos/OBG/Pipeline.md",
+        "Projects/Website/Pipeline.md",
         "dash.md",
     ]
     assert paths(await grep(client, "V.deo")) == []
-    assert paths(await grep(client, "mcp", path="Projetos/")) == ["Projetos/OBG/Pipeline.md"]
+    assert paths(await grep(client, "mcp", path="Projects/")) == ["Projects/Website/Pipeline.md"]
     assert paths(await grep(client, "read", path="*.md")) == [
-        "Projetos/A/README.md",
-        "Projetos/B/README.md",
+        "Projects/A/README.md",
+        "Projects/B/README.md",
     ]
     assert paths(await grep(client, "--force")) == ["dash.md"]
-    [file] = (await grep(client, "sobre", context=1))["files"]
-    assert file["snippets"] == [{"line": 6, "text": "# Pipeline\nVídeo sobre MCP\nfim"}]
+    [file] = (await grep(client, "about", context=1))["files"]
+    assert file["snippets"] == [{"line": 6, "text": "# Pipeline\nVideo about MCP\nend"}]
 
 
 async def test_grep_limits(vault, client):
     result = await grep(client, "mcp", max_files=1)
     assert (result["total_files"], len(result["files"]), result["truncated"]) == (2, 1, True)
 
-    [file] = (await grep(client, "agulha"))["files"]
+    [file] = (await grep(client, "needle"))["files"]
     text = file["snippets"][0]["text"]
-    assert "agulha" in text
+    assert "needle" in text
     assert len(text) <= 302
 
     vault.commit({"many.md": "zebra\n" * 10})
@@ -95,13 +95,13 @@ async def test_grep_limits(vault, client):
 
 
 async def test_grep_without_results_or_with_bad_input(vault, client):
-    assert await grep(client, "inexistente") == {
+    assert await grep(client, "nonexistent") == {
         "total_files": 0,
         "files_by_repo": {repo_id(str(vault.path)): 0},
         "truncated": False,
         "files": [],
     }
-    assert "frontmatter" not in (await grep(client, "quebrado"))["files"][0]
+    assert "frontmatter" not in (await grep(client, "unparsed"))["files"][0]
     with pytest.raises(ToolError, match="non-empty"):
         await grep(client, " ")
     with pytest.raises(ToolError):
@@ -109,31 +109,31 @@ async def test_grep_without_results_or_with_bad_input(vault, client):
 
 
 @pytest.mark.parametrize(
-    "name", ["Pipeline", "Pipeline.md", "pipeline", "OBG/Pipeline", "Projetos/OBG/Pipeline"]
+    "name", ["Pipeline", "Pipeline.md", "pipeline", "Website/Pipeline", "Projects/Website/Pipeline"]
 )
 async def test_get_by_name(vault, client, name):
     assert await get(client, name) == PIPELINE
 
 
 async def test_get_ignores_case_and_accents(vault, client):
-    assert (await get(client, "reflexao Nº 1")).startswith("MCP e mcp")
+    assert (await get(client, "resume Nº 1")).startswith("MCP and mcp")
 
 
 async def test_get_lists_candidates_for_a_repeated_name(vault, client):
     with pytest.raises(ToolError) as error:
         await get(client, "README")
-    assert "Projetos/A/README.md" in str(error.value)
-    assert "Projetos/B/README.md" in str(error.value)
+    assert "Projects/A/README.md" in str(error.value)
+    assert "Projects/B/README.md" in str(error.value)
 
 
 async def test_get_part_of_a_file(vault, client):
-    assert await get(client, "Pipeline", offset=5, limit=2) == "# Pipeline\nVídeo sobre MCP"
+    assert await get(client, "Pipeline", offset=5, limit=2) == "# Pipeline\nVideo about MCP"
 
 
 async def test_get_errors(vault, client):
     with pytest.raises(ToolError, match="binary"):
         await get(client, "image.png")
-    with pytest.raises(ToolError, match="Projetos/OBG/Pipeline.md"):
+    with pytest.raises(ToolError, match="Projects/Website/Pipeline.md"):
         await get(client, "Pipelin")
     with pytest.raises(ToolError, match="No file named"):
         await get(client, "../../etc/passwd")
@@ -141,18 +141,18 @@ async def test_get_errors(vault, client):
 
 async def test_next_call_sees_the_new_main(vault, client):
     await get(client, "Pipeline")
-    vault.commit({"Projetos/OBG/Pipeline.md": "novo\n"})
-    assert await get(client, "Pipeline") == "novo\n"
+    vault.commit({"Projects/Website/Pipeline.md": "new\n"})
+    assert await get(client, "Pipeline") == "new\n"
     # A rewritten branch counts too.
     vault.git("commit", "-q", "--amend", "-m", "y")
-    (vault.path / "Projetos/OBG/Pipeline.md").write_text("reescrito\n")
+    (vault.path / "Projects/Website/Pipeline.md").write_text("rewritten\n")
     vault.git("commit", "-q", "-a", "--amend", "-m", "z")
-    assert await get(client, "Pipeline") == "reescrito\n"
+    assert await get(client, "Pipeline") == "rewritten\n"
 
 
 async def test_other_branches_are_ignored(vault, client):
     vault.git("checkout", "-q", "-b", "draft")
-    vault.commit({"Projetos/OBG/Pipeline.md": "rascunho\n"})
+    vault.commit({"Projects/Website/Pipeline.md": "draft text\n"})
     assert await get(client, "Pipeline") == PIPELINE
 
 
@@ -207,8 +207,8 @@ async def test_cache_holds_no_extracted_files(vault, client, tmp_path):
 def playbooks(vault, remote, configure):
     playbooks = remote("playbooks").commit(
         {
-            "playbooks/launch.md": "gancho mcp\n",
-            "Projetos/A/README.md": "outro read\n",
+            "playbooks/launch.md": "hook mcp\n",
+            "Projects/A/README.md": "other read\n",
             "skills/xp/SKILL.md": "---\nname: xp\ndescription: d\n---\n",
         }
     )
@@ -221,8 +221,8 @@ async def test_grep_always_searches_every_repo(vault, playbooks, client):
     ours, theirs = repo_id(str(vault.path)), repo_id(str(playbooks.path))
     assert result["files_by_repo"] == {ours: 2, theirs: 1}
     assert {(f["repo"], f["path"]) for f in result["files"]} == {
-        (ours, "Áreas/Reflexão nº 1.md"),
-        (ours, "Projetos/OBG/Pipeline.md"),
+        (ours, "Café/Résumé nº 1.md"),
+        (ours, "Projects/Website/Pipeline.md"),
         (theirs, "playbooks/launch.md"),
     }
     # A repo with fewer matches still gets its place when results are cut.
@@ -233,10 +233,10 @@ async def test_grep_always_searches_every_repo(vault, playbooks, client):
 
 async def test_get_from_another_repo(vault, playbooks, client):
     ours, theirs = repo_id(str(vault.path)), repo_id(str(playbooks.path))
-    assert await get(client, "launch") == "gancho mcp\n"
-    path = "Projetos/A/README.md"
+    assert await get(client, "launch") == "hook mcp\n"
+    path = "Projects/A/README.md"
     assert await get(client, path, repo=ours) == "read A\n"
-    assert await get(client, path, repo=theirs) == "outro read\n"
+    assert await get(client, path, repo=theirs) == "other read\n"
     with pytest.raises(ToolError) as error:
         await get(client, path)
     assert ours in str(error.value)

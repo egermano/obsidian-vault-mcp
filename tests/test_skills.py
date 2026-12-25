@@ -13,7 +13,7 @@ def repos(remote, configure):
         {
             "README.md": "not a skill",
             "skills/xp/SKILL.md": skill("xp", "Pair programming."),
-            "skills/xp/references/roles.md": "Papéis\n",
+            "skills/xp/references/roles.md": "Rôles\n",
             "skills/xp/assets/logo.png": b"\x89PNG\0",
             "skills/wrong-folder/SKILL.md": skill("other-name"),
             "skills/no-frontmatter/SKILL.md": "nothing",
@@ -36,7 +36,7 @@ async def test_skills_extension(repos, client):
     }
     # read_skill checks each file's size and SHA-256 against the manifest.
     downloaded = await client.read_skill("skill://one/xp/SKILL.md")
-    assert downloaded.files["references/roles.md"] == "Papéis\n".encode()
+    assert downloaded.files["references/roles.md"] == "Rôles\n".encode()
     assert downloaded.files["assets/logo.png"] == b"\x89PNG\0"
 
 
@@ -45,7 +45,7 @@ async def test_tool_only_clients(repos, client):
     descriptions = {item.get("uri"): item.get("description") for item in listed}
     assert descriptions["skill://one/xp/SKILL.md"] == "Pair programming."
     result = await client.call_tool("read_resource", {"uri": "skill://one/xp/references/roles.md"})
-    assert "Papéis" in result.content[0].text
+    assert "Rôles" in result.content[0].text
 
 
 async def test_next_request_sees_the_new_main(repos, client):

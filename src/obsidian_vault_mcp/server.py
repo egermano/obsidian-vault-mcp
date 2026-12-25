@@ -14,7 +14,7 @@ from .git import GitError, Remotes
 from .skills import GitSkills
 
 INSTRUCTIONS = """\
-Read-only access to the user's personal Obsidian vault and to the repos with their agent
+Read-only access to the user's Obsidian vault and to the repos with their agent
 skills, playbooks and templates.
 
 Files: call `grep` to find files that mention a term. It always searches the vault and
@@ -60,7 +60,9 @@ def create_server() -> FastMCP:
         case_sensitive: bool = False,
         path: Annotated[
             str | None,
-            Field(description="Limit to a folder, file or glob, e.g. 'Projetos/OBG' or '*.csv'."),
+            Field(
+                description="Limit to a folder, file or glob, e.g. 'Projects/Website' or '*.csv'."
+            ),
         ] = None,
         context: Annotated[
             int, Field(ge=0, le=10, description="Lines to show around each match.")
