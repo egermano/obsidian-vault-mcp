@@ -1,0 +1,6 @@
+{
+  "vault": { "url": "git@github.com:you/your-vault.git" },
+  "skills": [
+    { "name": "skills", "url": "git@github.com:you/skills.git" }
+  ]
+}
