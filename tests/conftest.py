@@ -7,7 +7,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.skills import SkillsClientExtension
 
-from personal_vault_mcp.server import create_server
+from obsidian_vault_mcp.server import create_server
 
 
 class Remote:
@@ -48,7 +48,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(gitconfig))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    monkeypatch.setenv("PERSONAL_VAULT_MCP_CONFIG", str(tmp_path / "config.json"))
+    monkeypatch.setenv("OBSIDIAN_VAULT_MCP_CONFIG", str(tmp_path / "config.json"))
 
 
 @pytest.fixture

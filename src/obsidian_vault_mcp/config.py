@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-ENV_VAR = "PERSONAL_VAULT_MCP_CONFIG"
+ENV_VAR = "OBSIDIAN_VAULT_MCP_CONFIG"
 
 
 class ConfigError(Exception):
@@ -83,7 +83,7 @@ def config_path() -> Path:
     if override := os.environ.get(ENV_VAR):
         return Path(override).expanduser()
     base = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
-    return Path(base).expanduser() / "personal-vault-mcp" / "config.json"
+    return Path(base).expanduser() / "obsidian-vault-mcp" / "config.json"
 
 
 def load_config() -> Config:

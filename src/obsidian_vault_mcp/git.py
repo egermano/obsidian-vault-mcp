@@ -38,7 +38,7 @@ class GitError(Exception):
 
 def cache_root() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or "~/.cache"
-    return Path(base).expanduser() / "personal-vault-mcp"
+    return Path(base).expanduser() / "obsidian-vault-mcp"
 
 
 def _git_env() -> dict[str, str]:

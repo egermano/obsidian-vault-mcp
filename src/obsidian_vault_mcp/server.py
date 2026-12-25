@@ -32,7 +32,7 @@ READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 
 def create_server() -> FastMCP:
     remotes = Remotes()
-    mcp = FastMCP("personal-vault", instructions=INSTRUCTIONS, providers=[GitSkills(remotes)])
+    mcp = FastMCP("obsidian-vault-mcp", instructions=INSTRUCTIONS, providers=[GitSkills(remotes)])
 
     async def latest(wanted: dict[str, str]) -> tuple[files.Repos, dict[str, str]]:
         """Fetch the repos. Returns those that answered and the error of each that did not."""

@@ -1,4 +1,4 @@
-# personal-vault-mcp
+# obsidian-vault-mcp
 
 MCP local, em Python com [FastMCP](https://gofastmcp.com), que lê um vault Obsidian e repositórios de skills direto do git.
 
@@ -22,7 +22,7 @@ Requer Linux ou macOS, `git` 2.29+, Python 3.12+ e [uv](https://docs.astral.sh/u
 uv sync
 ```
 
-Crie `~/.config/personal-vault-mcp/config.json` a partir de [config.example.json](config.example.json):
+Crie `~/.config/obsidian-vault-mcp/config.json` a partir de [config.example.json](config.example.json):
 
 ```json
 {
@@ -33,12 +33,12 @@ Crie `~/.config/personal-vault-mcp/config.json` a partir de [config.example.json
 }
 ```
 
-Para usar outro repo de skills, acrescente uma linha em `skills`. A config é relida a cada chamada, sem reiniciar o servidor. A variável `PERSONAL_VAULT_MCP_CONFIG` aponta para outro arquivo.
+Para usar outro repo de skills, acrescente uma linha em `skills`. A config é relida a cada chamada, sem reiniciar o servidor. A variável `OBSIDIAN_VAULT_MCP_CONFIG` aponta para outro arquivo.
 
 Depois registre o executável no cliente, com caminho absoluto. No Claude Code:
 
 ```bash
-claude mcp add --scope user personal-vault -- "$PWD/.venv/bin/personal-vault-mcp"
+claude mcp add --scope user obsidian-vault-mcp -- "$PWD/.venv/bin/obsidian-vault-mcp"
 ```
 
 ## Autenticação
@@ -52,7 +52,7 @@ Aplicativos gráficos podem não repassar `SSH_AUTH_SOCK`. Se a sua chave depend
 - Só aparece o que está na `main` do remoto. Edições locais entram depois do push.
 - Sem rede não há resposta: se a busca falha, a chamada devolve erro em vez de conteúdo antigo. Se só um repo falha, o `grep` responde com os outros e o lista em `unavailable_repos`.
 - Uma skill leva junto só os arquivos da própria pasta. O resto do repo, como playbooks e templates, é lido com `grep` e `get`. Skills inválidas (por exemplo, com nome diferente da pasta) são puladas, com aviso no log.
-- O git precisa baixar os objetos para lê-los. Eles ficam em `~/.cache/personal-vault-mcp`, sem arquivos extraídos, e servem só para o próximo fetch ser rápido. A pasta contém os dados do vault e pode ser apagada a qualquer momento.
+- O git precisa baixar os objetos para lê-los. Eles ficam em `~/.cache/obsidian-vault-mcp`, sem arquivos extraídos, e servem só para o próximo fetch ser rápido. A pasta contém os dados do vault e pode ser apagada a qualquer momento.
 
 ## Desenvolvimento
 

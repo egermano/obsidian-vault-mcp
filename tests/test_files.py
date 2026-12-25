@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from fastmcp.exceptions import ToolError
 
-from personal_vault_mcp.config import repo_id
+from obsidian_vault_mcp.config import repo_id
 
 PIPELINE = "---\ntags: [obg]\ndate: 2026-01-02\n---\n# Pipeline\nVídeo sobre MCP\nfim\n"
 

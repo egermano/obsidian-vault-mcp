@@ -1,5 +1,5 @@
 [project]
-name = "personal-vault-mcp"
+name = "obsidian-vault-mcp"
 version = "0.1.0"
 description = "Local MCP server that reads an Obsidian vault and agent skills straight from git remotes"
 readme = "README.md"
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-personal-vault-mcp = "personal_vault_mcp.server:main"
+obsidian-vault-mcp = "obsidian_vault_mcp.server:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]

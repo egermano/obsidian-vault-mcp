@@ -666,7 +666,7 @@ wheels = [
 ]
 
 [[package]]
-name = "personal-vault-mcp"
+name = "obsidian-vault-mcp"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
