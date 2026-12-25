@@ -1,5 +1,6 @@
 """The MCP server, over stdio."""
 
+import asyncio
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
@@ -7,17 +8,19 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.transforms import ResourcesAsTools
 from pydantic import Field
 
-from . import vault
+from . import files
 from .config import ConfigError, load_config
-from .git import GitError, Remotes, Snapshot
+from .git import GitError, Remotes
 from .skills import GitSkills
 
 INSTRUCTIONS = """\
-Read-only access to the user's personal Obsidian vault and to their agent skills.
+Read-only access to the user's personal Obsidian vault and to the repos with their agent
+skills, playbooks and templates.
 
-Vault: call `grep` to find notes that mention a term. It returns metadata and short
-snippets only. Choose from those, then call `get` with a result's `path` to read the
-whole note. If you already know the note's name, call `get` directly.
+Files: call `grep` to find files that mention a term. It always searches the vault and
+every other configured repo, and returns metadata and short snippets only. Choose from
+those, then call `get` with a result's `path` and `repo` to read the whole file. If you
+already know the file's name, call `get` directly.
 
 Skills: they are resources at skill://<source>/<skill>/SKILL.md. If you cannot list or
 read resources, call `list_resources` to see each skill's description and
@@ -31,8 +34,22 @@ def create_server() -> FastMCP:
     remotes = Remotes()
     mcp = FastMCP("personal-vault", instructions=INSTRUCTIONS, providers=[GitSkills(remotes)])
 
-    async def latest_vault() -> Snapshot:
-        return await remotes.latest(load_config().vault.url)
+    async def latest(wanted: dict[str, str]) -> tuple[files.Repos, dict[str, str]]:
+        """Fetch the repos. Returns those that answered and the error of each that did not."""
+        results = await asyncio.gather(
+            *(remotes.latest(url) for url in wanted.values()), return_exceptions=True
+        )
+        repos, errors = {}, {}
+        for repo, result in zip(wanted, results, strict=True):
+            if isinstance(result, GitError):
+                errors[repo] = str(result)
+            elif isinstance(result, BaseException):
+                raise result
+            else:
+                repos[repo] = result
+        if not repos:
+            raise GitError("; ".join(errors.values()))
+        return repos, errors
 
     @mcp.tool(annotations=READ_ONLY)
     async def grep(
@@ -50,14 +67,15 @@ def create_server() -> FastMCP:
         ] = 0,
         max_files: Annotated[int, Field(ge=1, le=100)] = 20,
     ) -> dict[str, Any]:
-        """Find the vault files that mention a term.
+        """Find the files that mention a term, in the vault and every other repo.
 
-        Returns each file's path, frontmatter, size, match count and a few snippets,
-        never the whole file. Pass a result's `path` to `get` to read it in full.
+        Returns each file's repo, path, frontmatter, size, match count and a few snippets,
+        never the whole file. Pass a result's `path` and `repo` to `get` to read it in full.
         """
         try:
-            return await vault.grep(
-                await latest_vault(),
+            repos, errors = await latest(load_config().repos())
+            result = await files.grep(
+                repos,
                 pattern,
                 regex=regex,
                 case_sensitive=case_sensitive,
@@ -65,7 +83,8 @@ def create_server() -> FastMCP:
                 context=context,
                 max_files=max_files,
             )
-        except (ConfigError, GitError, vault.VaultError) as exc:
+            return result | ({"unavailable_repos": errors} if errors else {})
+        except (ConfigError, GitError, files.FilesError) as exc:
             raise ToolError(str(exc)) from exc
 
     # Without an output schema the note is sent once, as plain text.
@@ -74,18 +93,34 @@ def create_server() -> FastMCP:
         name: Annotated[
             str, Field(description="A `path` returned by grep, or a file name with or without .md.")
         ],
+        repo: Annotated[
+            str | None,
+            Field(description="The `repo` returned by grep, as user/repo. Omit to look in all."),
+        ] = None,
         offset: Annotated[
             int | None, Field(ge=1, description="First line, from 1. Omit to read the whole file.")
         ] = None,
         limit: Annotated[int | None, Field(ge=1, description="Number of lines.")] = None,
     ) -> str:
-        """Read a whole vault file.
+        """Read a whole file from the vault or another repo.
 
-        If several files share the name, the error lists their paths to choose from.
+        If several files share the name, the error lists each repo and path to choose from.
         """
         try:
-            return await vault.get(await latest_vault(), name, offset=offset, limit=limit)
-        except (ConfigError, GitError, vault.VaultError) as exc:
+            wanted = load_config().repos()
+            if repo is not None:
+                if repo not in wanted:
+                    raise files.FilesError(
+                        f"Unknown repo {repo!r}. Use one of: {', '.join(wanted)}"
+                    )
+                wanted = {repo: wanted[repo]}
+            repos, errors = await latest(wanted)
+            try:
+                return await files.get(repos, name, offset=offset, limit=limit)
+            except files.FilesError as exc:
+                missing = f"\nCould not search: {'; '.join(errors.values())}" if errors else ""
+                raise files.FilesError(f"{exc}{missing}") from exc
+        except (ConfigError, GitError, files.FilesError) as exc:
             raise ToolError(str(exc)) from exc
 
     mcp.add_transform(ResourcesAsTools(mcp))

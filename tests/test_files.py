@@ -3,6 +3,8 @@ import asyncio
 import pytest
 from fastmcp.exceptions import ToolError
 
+from personal_vault_mcp.config import repo_id
+
 PIPELINE = "---\ntags: [obg]\ndate: 2026-01-02\n---\n# Pipeline\nVídeo sobre MCP\nfim\n"
 
 
@@ -44,6 +46,7 @@ async def test_grep_returns_metadata_and_snippets(vault, client):
     # Most matches first; .obsidian and binaries are left out.
     assert paths(result) == ["Áreas/Reflexão nº 1.md", "Projetos/OBG/Pipeline.md"]
     assert result["files"][1] == {
+        "repo": repo_id(str(vault.path)),
         "path": "Projetos/OBG/Pipeline.md",
         "name": "Pipeline",
         "frontmatter": {"tags": ["obg"], "date": "2026-01-02"},
@@ -94,6 +97,7 @@ async def test_grep_limits(vault, client):
 async def test_grep_without_results_or_with_bad_input(vault, client):
     assert await grep(client, "inexistente") == {
         "total_files": 0,
+        "files_by_repo": {repo_id(str(vault.path)): 0},
         "truncated": False,
         "files": [],
     }
@@ -197,3 +201,78 @@ async def test_concurrent_calls(vault, client):
 async def test_cache_holds_no_extracted_files(vault, client, tmp_path):
     await get(client, "Pipeline")
     assert not list((tmp_path / "cache").rglob("*.md"))
+
+
+@pytest.fixture
+def playbooks(vault, remote, configure):
+    playbooks = remote("playbooks").commit(
+        {
+            "playbooks/launch.md": "gancho mcp\n",
+            "Projetos/A/README.md": "outro read\n",
+            "skills/xp/SKILL.md": "---\nname: xp\ndescription: d\n---\n",
+        }
+    )
+    configure(vault, pb=playbooks)
+    return playbooks
+
+
+async def test_grep_always_searches_every_repo(vault, playbooks, client):
+    result = await grep(client, "mcp")
+    ours, theirs = repo_id(str(vault.path)), repo_id(str(playbooks.path))
+    assert result["files_by_repo"] == {ours: 2, theirs: 1}
+    assert {(f["repo"], f["path"]) for f in result["files"]} == {
+        (ours, "Áreas/Reflexão nº 1.md"),
+        (ours, "Projetos/OBG/Pipeline.md"),
+        (theirs, "playbooks/launch.md"),
+    }
+    # A repo with fewer matches still gets its place when results are cut.
+    result = await grep(client, "mcp", max_files=2)
+    assert {f["repo"] for f in result["files"]} == {ours, theirs}
+    assert result["truncated"] is True
+
+
+async def test_get_from_another_repo(vault, playbooks, client):
+    ours, theirs = repo_id(str(vault.path)), repo_id(str(playbooks.path))
+    assert await get(client, "launch") == "gancho mcp\n"
+    path = "Projetos/A/README.md"
+    assert await get(client, path, repo=ours) == "read A\n"
+    assert await get(client, path, repo=theirs) == "outro read\n"
+    with pytest.raises(ToolError) as error:
+        await get(client, path)
+    assert ours in str(error.value)
+    assert theirs in str(error.value)
+    with pytest.raises(ToolError, match="No file named"):
+        await get(client, "Pipeline", repo=theirs)
+    with pytest.raises(ToolError, match="Unknown repo"):
+        await get(client, path, repo="someone/else")
+
+
+async def test_unavailable_repo_is_reported(vault, playbooks, client):
+    theirs = repo_id(str(playbooks.path))
+    playbooks.path.rename(playbooks.path.with_name("gone"))
+    result = await grep(client, "mcp")
+    assert result["total_files"] == 2
+    assert list(result["unavailable_repos"]) == [theirs]
+    assert await get(client, "Pipeline") == PIPELINE
+    with pytest.raises(ToolError, match="Could not search"):
+        await get(client, "launch")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "git@github.com:user/repo.git",
+        "https://github.com/user/repo",
+        "https://github.com/user/repo.git/",
+        "ssh://git@host:2222/user/repo.git",
+        "gh:user/repo",
+    ],
+)
+def test_repo_id(url):
+    assert repo_id(url) == "user/repo"
+
+
+async def test_two_hosts_with_the_same_repo_id(configure, client):
+    configure("git@a.example:user/repo", other="git@b.example:user/repo")
+    with pytest.raises(ToolError, match="two different URLs"):
+        await get(client, "a")

@@ -1,6 +1,6 @@
 # personal-vault-mcp
 
-MCP local, em Python com [FastMCP](https://gofastmcp.com), que lê um vault Obsidian e skills de agentes direto de repositórios git.
+MCP local, em Python com [FastMCP](https://gofastmcp.com), que lê um vault Obsidian e repositórios de skills direto do git.
 
 O git aqui é só transporte de arquivos. Toda chamada busca a última versão da `main` do remoto e lê dela: não há histórico nem escolha de branch ou versão. Vale qualquer host git, porque nenhuma API é usada.
 
@@ -8,8 +8,8 @@ O git aqui é só transporte de arquivos. Toda chamada busca a última versão d
 
 | Tool | Para quê |
 |---|---|
-| `grep` | Encontra os arquivos que mencionam um termo. Devolve caminho, frontmatter, tamanho, número de ocorrências e trechos. |
-| `get` | Abre o arquivo completo, a partir do `path` devolvido pelo `grep` ou do nome da nota. |
+| `grep` | Encontra os arquivos que mencionam um termo, sempre em todos os repos da config. Devolve repo (`user/repo`), caminho, frontmatter, tamanho, número de ocorrências e trechos. |
+| `get` | Abre o arquivo completo, a partir do `path` e do `repo` devolvidos pelo `grep`, ou só do nome. Sem `repo`, procura em todos; nome repetido devolve as opções. |
 | `list_resources`, `read_resource` | Dão acesso às skills em clientes que só enxergam tools. |
 
 As skills seguem a [extensão de Skills do FastMCP](https://gofastmcp.com/docs/servers/skills), em `skill://<origem>/<skill>/SKILL.md`. Elas são montadas em memória a partir do repo de origem e nunca copiadas para cá.
@@ -50,8 +50,8 @@ Aplicativos gráficos podem não repassar `SSH_AUTH_SOCK`. Se a sua chave depend
 ## Limites
 
 - Só aparece o que está na `main` do remoto. Edições locais entram depois do push.
-- Sem rede não há resposta: se a busca falha, a chamada devolve erro em vez de conteúdo antigo.
-- Uma skill leva junto só os arquivos da própria pasta. Skills inválidas (por exemplo, com nome diferente da pasta) são puladas, com aviso no log.
+- Sem rede não há resposta: se a busca falha, a chamada devolve erro em vez de conteúdo antigo. Se só um repo falha, o `grep` responde com os outros e o lista em `unavailable_repos`.
+- Uma skill leva junto só os arquivos da própria pasta. O resto do repo, como playbooks e templates, é lido com `grep` e `get`. Skills inválidas (por exemplo, com nome diferente da pasta) são puladas, com aviso no log.
 - O git precisa baixar os objetos para lê-los. Eles ficam em `~/.cache/personal-vault-mcp`, sem arquivos extraídos, e servem só para o próximo fetch ser rápido. A pasta contém os dados do vault e pode ser apagada a qualquer momento.
 
 ## Desenvolvimento

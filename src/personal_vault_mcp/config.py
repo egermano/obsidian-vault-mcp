@@ -1,6 +1,7 @@
 """User configuration. It lives outside the repo and is read again on every call."""
 
 import os
+import re
 from pathlib import Path
 from typing import Annotated
 
@@ -11,6 +12,7 @@ from pydantic import (
     Field,
     ValidationError,
     field_validator,
+    model_validator,
 )
 
 ENV_VAR = "PERSONAL_VAULT_MCP_CONFIG"
@@ -56,6 +58,25 @@ class Config(BaseModel):
         if len(names) != len(set(names)):
             raise ValueError("each skill source needs a unique name")
         return sources
+
+    @model_validator(mode="after")
+    def _distinct_repos(self) -> "Config":
+        self.repos()
+        return self
+
+    def repos(self) -> dict[str, str]:
+        """URL of every configured repo by its `user/repo` id, the vault first."""
+        repos: dict[str, str] = {}
+        for url in (self.vault.url, *(source.url for source in self.skills)):
+            if repos.setdefault(repo_id(url), url) != url:
+                raise ValueError(f"two different URLs point to {repo_id(url)}")
+        return repos
+
+
+def repo_id(url: str) -> str:
+    """`user/repo` from any git URL: git@host:user/repo.git, https://host/user/repo, a path."""
+    parts = [part for part in re.split(r"[/:]", url.removesuffix("/").removesuffix(".git")) if part]
+    return "/".join(parts[-2:])
 
 
 def config_path() -> Path:
